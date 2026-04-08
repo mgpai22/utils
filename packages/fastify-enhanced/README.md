@@ -32,37 +32,24 @@ yarn add zod@3.25.76
 
 ## Usage
 
-To use the enhanced Fastify, import `createFastify` and use it to create a fastify instance and register routes. Use data types defined under `types` object, to define validation constraints for requests and responses:
+To use the enhanced Fastify, import `makeFastify` and use it to create a fastify instance and register routes. Install and use zod to define schemas for validating requests and responses:
 
 ```ts
-import { FastifyBaseLogger, FastifyInstance } from 'fastify';
-import { IncomingMessage, Server, ServerResponse } from 'http';
+import { z } from 'zod';
 
-import {
-  ZodTypeProvider,
-  createFastify,
-  types,
-} from '@rosen-bridge/fastify-enhanced';
+import { FastifyWithZod, makeFastify } from '@rosen-bridge/fastify-enhanced';
 
-const addTokenPaymentRoute = (
-  fastify: FastifyInstance<
-    Server<typeof IncomingMessage, typeof ServerResponse>,
-    IncomingMessage,
-    ServerResponse<IncomingMessage>,
-    FastifyBaseLogger,
-    ZodTypeProvider
-  >,
-) => {
-  const bodySchema = types.object({
-    tokenName: types.string(),
-    tokenAmount: types.bigint(),
-    tokenDecimals: types.number(),
+const addTokenPaymentRoute = (fastify: FastifyWithZod) => {
+  const bodySchema = z.object({
+    tokenName: z.string(),
+    tokenAmount: z.coerce.bigint(),
+    tokenDecimals: z.number(),
   });
 
-  const res200Schema = types.object({
-    name: types.string(),
-    amount: types.bigint(),
-    decimal: types.number(),
+  const res200Schema = z.object({
+    name: z.string(),
+    amount: z.coerce.bigint(),
+    decimal: z.number(),
   });
 
   const payTokenOpts = {
@@ -81,11 +68,9 @@ const addTokenPaymentRoute = (
       decimal: request.body.tokenDecimals,
     });
   });
-
-  return fastify;
 };
 
-const fastify = await createFastify(
+const fastify = await makeFastify(
   {
     path: '/swagger',
     title: '',
@@ -95,27 +80,18 @@ const fastify = await createFastify(
   { logger: false },
 );
 addTokenPaymentRoute(fastify);
+// Or fastify.register(addTokenPaymentRoute);
 
 const start = async () => {
   try {
-    await fastify.listen({ port: 8000 });
+    await fastify.ready();
+    await fastify.listen({ host: '127.0.0.1', port: 8000 });
+    console.log(`listening http://127.0.0.1:8000`);
   } catch (err) {
-    console.log(err);
+    console.error(err);
     process.exit(1);
   }
 };
+
 start();
-```
-
-To define a nested route don't forget to add `ZodTypeProvider` to the Fastify instance that is passed to the `register` method, to enable Zod typing validation:
-
-```ts
-fastify.register(
-  (instance, opts, next) => {
-    const subFastify = instance.withTypeProvider<ZodTypeProvider>();
-    addTokenPaymentRoute(subFastify);
-    next();
-  },
-  { prefix: 'subroute' },
-);
 ```
