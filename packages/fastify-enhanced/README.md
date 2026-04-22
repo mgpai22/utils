@@ -48,7 +48,7 @@ const addTokenPaymentRoute = (fastify: FastifyWithZod) => {
 
   const res200Schema = z.object({
     name: z.string(),
-    amount: z.coerce.bigint(),
+    amount: z.string(),
     decimal: z.number(),
   });
 
@@ -64,8 +64,84 @@ const addTokenPaymentRoute = (fastify: FastifyWithZod) => {
   fastify.post('/payToken', payTokenOpts, async (request, reply) => {
     return reply.status(200).send({
       name: request.body.tokenName,
-      amount: request.body.tokenAmount,
+      amount: request.body.tokenAmount.toString(),
       decimal: request.body.tokenDecimals,
+    });
+  });
+};
+
+const addDemoRoute = (fastify: FastifyWithZod) => {
+  const bodySchema = z.object({
+    numberField: z.number(),
+    bigintField: z.coerce.bigint(),
+    booleanField: z.boolean(),
+    stringField: z.string(),
+    optionalStringField: z.optional(z.string()),
+    objectField: z.object({
+      bigintField: z.coerce.bigint(),
+      // ...
+    }),
+    numberArrayField: z.array(z.number()),
+    stringArrayField: z.array(z.string()),
+    unionField: z.union([
+      z.string(),
+      z.object({
+        stringArrayField: z.array(z.string()),
+        // ...
+      }),
+    ]),
+  });
+
+  const qsSchema = z.object({
+    qs: z.union([z.string().transform((i) => [i]), z.array(z.string())]),
+  });
+
+  const res200Schema = z.object({
+    qs: z.array(z.string()),
+    numberField: z.number(),
+    bigintField: z.string(),
+    booleanField: z.boolean(),
+    stringField: z.string(),
+    optionalStringField: z.optional(z.string()),
+    objectField: z.object({
+      bigintField: z.string(),
+      // ...
+    }),
+    numberArrayField: z.array(z.number()),
+    stringArrayField: z.array(z.string()),
+    unionField: z.union([
+      z.string(),
+      z.object({
+        stringArrayField: z.array(z.string()),
+        // ...
+      }),
+    ]),
+  });
+
+  const routeOpts = {
+    schema: {
+      querystring: qsSchema,
+      body: bodySchema,
+      response: {
+        200: res200Schema,
+      },
+    },
+  };
+
+  fastify.post('/demo', routeOpts, async (request, reply) => {
+    return reply.status(200).send({
+      qs: request.query.qs,
+      numberField: request.body.numberField,
+      bigintField: request.body.bigintField.toString(),
+      booleanField: request.body.booleanField,
+      stringField: request.body.stringField,
+      optionalStringField: request.body.optionalStringField,
+      objectField: {
+        bigintField: request.body.objectField.bigintField.toString(),
+      },
+      numberArrayField: request.body.numberArrayField,
+      stringArrayField: request.body.stringArrayField,
+      unionField: request.body.unionField,
     });
   });
 };
@@ -81,6 +157,7 @@ const fastify = await makeFastify(
 );
 addTokenPaymentRoute(fastify);
 // Or fastify.register(addTokenPaymentRoute);
+addDemoRoute(fastify);
 
 const start = async () => {
   try {
@@ -94,4 +171,34 @@ const start = async () => {
 };
 
 start();
+
+/*
+curl --request POST \
+  --url 'http://localhost:8000/demo?qs=key1&qs=key2' \
+  --header 'content-type: application/json' \
+  --data '{
+  "numberField": 10,
+  "bigintField": "10000",
+  "booleanField": true,
+  "stringField": "str",
+  "objectField": {
+    "bigintField": 10
+  },
+  "numberArrayField": [
+    0,
+    100,
+    1000
+  ],
+  "stringArrayField": [
+    "str1",
+    "str2"
+  ],
+  "unionField": {
+    "stringArrayField": [
+      "str1",
+      "str2"
+    ]
+  }
+}'
+*/
 ```
